@@ -77,21 +77,37 @@ impl State {
     }
 
     pub(super) fn close_focused_window(&self) {
-        let Some(surface) = self
+        if let Some(surface) = self.app_focus.as_ref() {
+            self.request_window_close(&self.app_root_surface(surface));
+        }
+    }
+
+    /// Closes one thing per call: the focused application window, else the
+    /// newest window of the active pane, else the pane itself. An application
+    /// may refuse, for example to keep unsaved work, and the pane then stays.
+    pub(super) fn close_window_or_pane(&mut self) -> Result<()> {
+        let window = self
             .app_focus
             .as_ref()
             .map(|surface| self.app_root_surface(surface))
-        else {
-            return;
-        };
-        if let Some(toplevel) = self
+            .or_else(|| self.focused_window_in_active_pane());
+        if window.is_some_and(|surface| self.request_window_close(&surface)) {
+            return Ok(());
+        }
+        self.close_active_pane()
+    }
+
+    /// Asks the window on `surface` to close. Returns `false` if there is none.
+    fn request_window_close(&self, surface: &WlSurface) -> bool {
+        let toplevel = self
             .desktop
             .elements()
             .filter_map(|window| window.toplevel())
-            .find(|toplevel| *toplevel.wl_surface() == surface)
-        {
+            .find(|toplevel| toplevel.wl_surface() == surface);
+        if let Some(toplevel) = toplevel {
             toplevel.send_close();
         }
+        toplevel.is_some()
     }
 
     /// Resolve keyboard focus on a subsurface or popup to its toplevel.

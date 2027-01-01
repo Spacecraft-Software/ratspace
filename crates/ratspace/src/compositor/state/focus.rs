@@ -273,7 +273,7 @@ impl State {
     }
 
     /// Returns the most recently created app surface assigned to the active pane.
-    fn focused_window_in_active_pane(&self) -> Option<WlSurface> {
+    pub(super) fn focused_window_in_active_pane(&self) -> Option<WlSurface> {
         let active_pane = self.multiplexer.as_ref()?.active_pane_id();
         self.window_panes
             .iter()
@@ -1077,6 +1077,11 @@ impl State {
                 }
             }
             Some(MultiplexerAction::CloseWindow) => self.close_focused_window(),
+            Some(MultiplexerAction::CloseWindowOrPane) => {
+                if let Err(error) = self.close_window_or_pane() {
+                    self.stop_with_error(error.context("close window or pane"));
+                }
+            }
             Some(MultiplexerAction::ToggleTerminalFocus)
                 if self
                     .multiplexer

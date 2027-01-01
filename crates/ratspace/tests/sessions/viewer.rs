@@ -879,6 +879,42 @@ fn independent_windows_share_one_shell_across_close_orders() {
 }
 
 #[test]
+fn one_shortcut_closes_the_app_and_then_the_pane() {
+    const Q: u32 = 24;
+    const N: u32 = 57;
+    let home = Home::new();
+    home.config(
+        r#"
+        [bindings.multiplexer]
+        leader = "super"
+        keys = [
+          { key = "n", action = "NewPane" },
+          { key = "q", action = "CloseWindowOrPane" },
+        ]
+    "#,
+    );
+    let info = home.run(&["open", "work", "--size", "1280x720"]);
+    let panes = || home.run(&["pane", "list"]).as_array().unwrap().len();
+    let mut viewer = None;
+    // The client expects a 1280x720 output, so the viewer, which resizes it,
+    // attaches after the window opens. `exercise` returns once the window is asked to close.
+    client::exercise(
+        UnixStream::connect(info["wayland_display"].as_str().unwrap()).unwrap(),
+        || {
+            let peer = viewer.insert(Viewer::attach(&info));
+            peer.shortcut(N, false);
+            until(|| panes() == 2);
+            home.run(&["pane", "focus", "pane-1"]);
+            peer.shortcut(Q, false);
+        },
+    );
+    until(|| home.run(&["app", "list"]).as_array().unwrap().is_empty());
+    assert_eq!(panes(), 2, "the first press closes only the window");
+    viewer.unwrap().shortcut(Q, false);
+    until(|| panes() == 1);
+}
+
+#[test]
 fn popups_stay_in_the_app_and_dialog_panes_restore_keyboard_focus() {
     let home = Home::new();
     let info = home.run(&["open", "work"]);

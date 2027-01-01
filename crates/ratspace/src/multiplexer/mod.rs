@@ -127,6 +127,8 @@ pub(crate) enum MultiplexerAction {
     CloseTab,
     /// Ask the focused graphical application to close its window.
     CloseWindow,
+    /// Close the active pane's application window, or the pane when it has none.
+    CloseWindowOrPane,
     /// Toggle focus between the active pane's app and its shell.
     ToggleTerminalFocus,
     /// Focus the next pane and its app, when available.
